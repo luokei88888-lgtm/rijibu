@@ -73,3 +73,23 @@ export function saveStatusClass(status: SaveStatus): string {
   if (status === "saving" || status === "dirty") return "save-busy";
   return "";
 }
+
+/** Tauri waits for the close listener to finish; a hung save must not block exit. */
+export const CLOSE_SAVE_TIMEOUT_MS = 2000;
+
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | "timeout"> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve("timeout"), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+

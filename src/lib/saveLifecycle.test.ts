@@ -1,11 +1,13 @@
 import { emptyEntry, type Entry } from "./types.ts";
 import {
+  CLOSE_SAVE_TIMEOUT_MS,
   fieldsFromEntry,
   mergeFlushSuccess,
   persistableSnapshot,
   saveStatusClass,
   saveStatusLabel,
   shouldFlushBeforeLeave,
+  withTimeout,
 } from "./saveLifecycle.ts";
 
 function assert(cond: unknown, message: string): void {
@@ -16,7 +18,7 @@ function entry(date: string, html: string, extra: Partial<Entry> = {}): Entry {
   return { ...emptyEntry(date), html, ...extra };
 }
 
-function run() {
+async function run() {
   const date = "2026-12-01";
   const committed = fieldsFromEntry(entry(date, "<p>今天很好</p>"));
   const composingLive = { ...committed, html: "<p>今天很好ni</p>" };
@@ -88,7 +90,21 @@ function run() {
   assert(saveStatusClass("saved") === "save-ok", "saved uses the ok style");
   assert(saveStatusClass("dirty") === "save-busy", "dirty uses the busy style");
 
+
+  assert(CLOSE_SAVE_TIMEOUT_MS > 0 && CLOSE_SAVE_TIMEOUT_MS <= 5000, "close should wait briefly for a save, not indefinitely");
+
+  const quick = await withTimeout(Promise.resolve("saved"), 200);
+  assert(quick === "saved", "a finished save should win the timeout race");
+  const late = await withTimeout(new Promise(() => {}), 30);
+  assert(late === "timeout", "a hung save must not block close after the timeout");
+  try {
+    await withTimeout(Promise.reject(new Error("fail")), 200);
+    assert(false, "a failed save should still reject before the timeout");
+  } catch (err) {
+    assert(err instanceof Error && err.message === "fail", "save errors should surface before timeout");
+  }
+
   console.log("saveLifecycle.test.ts: all checks passed");
 }
 
-run();
+void run();

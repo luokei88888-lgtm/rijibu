@@ -36,10 +36,12 @@ import {
   type ImportedDraft,
 } from "./lib/importDiary";
 import {
+  CLOSE_SAVE_TIMEOUT_MS,
   fieldsFromEntry,
   mergeFlushSuccess,
   persistableSnapshot,
   shouldFlushBeforeLeave,
+  withTimeout,
   type SaveFields,
 } from "./lib/saveLifecycle";
 import { bytesToBlobUrl, invokeError, openingLine, persistableHtml, sniffImageMime } from "./lib/text";
@@ -494,14 +496,20 @@ export default function App() {
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const unlistenFn = await getCurrentWindow().onCloseRequested(async () => {
+          // Do not call preventDefault: after this listener finishes, the window must close.
           if (timerRef.current) {
             window.clearTimeout(timerRef.current);
             timerRef.current = null;
           }
           try {
-            await persistLeavingDay();
+            writeDraft();
           } catch {
-            // The footer already shows a failure if this day could not be saved.
+            // Draft is best-effort; closing must not depend on it.
+          }
+          try {
+            await withTimeout(persistLeavingDay(), CLOSE_SAVE_TIMEOUT_MS);
+          } catch {
+            // Save failed or timed out; still let the window close.
           }
         });
         if (cancelled) unlistenFn();

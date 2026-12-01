@@ -7,7 +7,7 @@
 
 ## 📥 下载
 
-Windows 安装包在本仓库的 release 文件夹里，文件名是「日记簿_1.0.0_x64-setup.exe」。下载后运行即可安装到当前用户。
+Windows 安装包在本仓库的 release 文件夹里，文件名是「日记簿_1.0.1_x64-setup.exe」。下载后运行即可安装到当前用户。
 
 也可以到本仓库的 [Releases](https://github.com/luokei88888-lgtm/rijibu/releases) 页面，下载同一份安装包。
 
