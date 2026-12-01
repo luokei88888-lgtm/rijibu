@@ -245,7 +245,7 @@ export function applyPreviewSrc(html: string, urls: Record<string, string>): str
 
 export function bytesToBlobUrl(bytes: number[] | Uint8Array, mime: string): string {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  const blob = new Blob([arr], { type: mime || "application/octet-stream" });
+  const blob = new Blob([arr as BlobPart], { type: mime || "application/octet-stream" });
   return URL.createObjectURL(blob);
 }
 

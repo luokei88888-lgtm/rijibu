@@ -27,9 +27,11 @@ dev-*/
 product-shots/
 **/screenshots/
 
-# 安装包
+# 安装包（编译目录仍忽略，仓库里这份安装包除外）
 *.exe
 *.msi
+!release/
+!release/*.exe
 
 # 系统与编辑器
 *.log

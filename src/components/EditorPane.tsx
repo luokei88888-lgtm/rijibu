@@ -1,9 +1,10 @@
 
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Image from "@tiptap/extension-image";
 import TextAlign from "@tiptap/extension-text-align";
+import { TextStyle, FontSize } from "@tiptap/extension-text-style";
 import { TableKit } from "@tiptap/extension-table";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatLongDate, formatMonthDay, formatClock } from "../lib/dates";
@@ -38,8 +39,6 @@ import {
   IconDivider,
   IconEmoji,
   IconFile,
-  IconH1,
-  IconH2,
   IconItalic,
   IconNumbered,
   IconQuote,
@@ -56,6 +55,54 @@ const DiaryImage = Image.extend({
     };
   },
 });
+
+
+const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32] as const;
+const DEFAULT_FONT_SIZE = 18;
+
+function parseSizePx(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
+function selectionFontSizes(editor: Editor): Array<number | null> {
+  const { from, to, empty } = editor.state.selection;
+  if (empty || from === to) {
+    const marked = parseSizePx(editor.getAttributes("textStyle").fontSize as string | undefined);
+    return [marked];
+  }
+  const sizes: Array<number | null> = [];
+  editor.state.doc.nodesBetween(from, to, (node) => {
+    if (!node.isText) return;
+    const mark = node.marks.find((item) => item.type.name === "textStyle");
+    sizes.push(parseSizePx((mark?.attrs.fontSize as string | undefined) ?? null));
+  });
+  return sizes.length ? sizes : [null];
+}
+
+function currentFontSize(editor: Editor | null): number | null {
+  if (!editor) return DEFAULT_FONT_SIZE;
+  const sizes = selectionFontSizes(editor);
+  const unique = new Set(sizes.map((item) => item ?? "default"));
+  if (unique.size > 1) return null;
+  const only = sizes[0];
+  if (only != null) return only;
+  const pos = editor.state.selection.$from.pos;
+  const dom = editor.view.domAtPos(pos);
+  const node = dom.node.nodeType === Node.TEXT_NODE ? dom.node.parentElement : (dom.node as Element);
+  const computed = node ? parseSizePx(getComputedStyle(node).fontSize) : null;
+  return computed ?? DEFAULT_FONT_SIZE;
+}
+
+function applyFontSize(editor: Editor, size: number) {
+  const inHeading = editor.isActive("heading");
+  if (size === DEFAULT_FONT_SIZE && !inHeading) {
+    editor.chain().focus().unsetFontSize().run();
+    return;
+  }
+  editor.chain().focus().setFontSize(`${size}px`).run();
+}
 
 type Props = {
   date: string;
@@ -99,9 +146,11 @@ export function EditorPane({
   const [attachErr, setAttachErr] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
+  const [sizeOpen, setSizeOpen] = useState(false);
   const [pendingDeleteTable, setPendingDeleteTable] = useState(false);
   const emojiWrapRef = useRef<HTMLDivElement>(null);
   const weatherWrapRef = useRef<HTMLDivElement>(null);
+  const sizeWrapRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const insertImagesRef = useRef<(files: File[]) => Promise<void>>(async () => {});
   const onRemoveAttachmentRef = useRef(onRemoveAttachment);
@@ -141,6 +190,8 @@ export function EditorPane({
       TextAlign.configure({
         types: ["heading", "paragraph"],
       }),
+      TextStyle,
+      FontSize,
       TableKit.configure({
         table: { resizable: false, renderWrapper: true },
       }),
@@ -200,6 +251,7 @@ export function EditorPane({
     setIsBackfill(date < today);
     setEmojiOpen(false);
     setWeatherOpen(false);
+    setSizeOpen(false);
     requestAnimationFrame(() => {
       editor.commands.focus("end", { scrollIntoView: true });
       if (highlightQuery && highlightQuery.trim()) {
@@ -211,16 +263,18 @@ export function EditorPane({
   }, [date, editor, today, highlightQuery, bodyNonce]);
 
   useEffect(() => {
-    if (!emojiOpen && !weatherOpen) return;
+    if (!emojiOpen && !weatherOpen && !sizeOpen) return;
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Node;
       if (emojiOpen && emojiWrapRef.current && !emojiWrapRef.current.contains(target)) setEmojiOpen(false);
       if (weatherOpen && weatherWrapRef.current && !weatherWrapRef.current.contains(target)) setWeatherOpen(false);
+      if (sizeOpen && sizeWrapRef.current && !sizeWrapRef.current.contains(target)) setSizeOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setEmojiOpen(false);
         setWeatherOpen(false);
+        setSizeOpen(false);
       }
     };
     window.addEventListener("pointerdown", onPointer);
@@ -229,7 +283,7 @@ export function EditorPane({
       window.removeEventListener("pointerdown", onPointer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [emojiOpen, weatherOpen]);
+  }, [emojiOpen, weatherOpen, sizeOpen]);
 
   function insertEmoji(emoji: string) {
     if (!editor) return;
@@ -396,7 +450,7 @@ export function EditorPane({
     setAttachErr("");
     try {
       const paths = await pickAttachFiles();
-      if (interpretAttachDialogPaths(paths) === "cancel") return;
+      if (interpretAttachDialogPaths(paths) === "cancel" || !paths) return;
       await attachFromPaths(paths);
       return;
     } catch (err) {
@@ -480,6 +534,7 @@ export function EditorPane({
                   aria-expanded={weatherOpen}
                   onClick={() => {
                     setEmojiOpen(false);
+                    setSizeOpen(false);
                     setWeatherOpen((open) => !open);
                   }}
                 >
@@ -526,20 +581,40 @@ export function EditorPane({
                 <IconItalic />
               </ToolBtn>
               <span className="tb-sep" />
-              <ToolBtn
-                label="大标题"
-                active={editor?.isActive("heading", { level: 1 })}
-                onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
-              >
-                <IconH1 />
-              </ToolBtn>
-              <ToolBtn
-                label="小标题"
-                active={editor?.isActive("heading", { level: 2 })}
-                onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
-              >
-                <IconH2 />
-              </ToolBtn>
+              <div className="size-wrap" ref={sizeWrapRef}>
+                <ToolBtn
+                  label="字号"
+                  active={sizeOpen}
+                  onClick={() => {
+                    setEmojiOpen(false);
+                    setWeatherOpen(false);
+                    setSizeOpen((open) => !open);
+                  }}
+                >
+                  <span className="size-btn-label">{currentFontSize(editor) ?? "—"}</span>
+                </ToolBtn>
+                {sizeOpen ? (
+                  <div className="size-panel" role="listbox" aria-label="字号">
+                    {FONT_SIZES.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        role="option"
+                        aria-selected={currentFontSize(editor) === size}
+                        className={`size-opt${currentFontSize(editor) === size ? " is-on" : ""}`}
+                        style={{ fontSize: `${size}px` }}
+                        onClick={() => {
+                          if (!editor) return;
+                          applyFontSize(editor, size);
+                          setSizeOpen(false);
+                        }}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
               <span className="tb-sep" />
               <ToolBtn label="条目列表" active={editor?.isActive("bulletList")} onClick={() => editor?.chain().focus().toggleBulletList().run()}>
                 <IconBullet />
@@ -584,6 +659,7 @@ export function EditorPane({
                   active={emojiOpen}
                   onClick={() => {
                     setWeatherOpen(false);
+                    setSizeOpen(false);
                     setEmojiOpen((open) => !open);
                   }}
                 >
@@ -598,6 +674,7 @@ export function EditorPane({
                 onClick={() => {
                   setEmojiOpen(false);
                   setWeatherOpen(false);
+                  setSizeOpen(false);
                   editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: false }).run();
                 }}
               >

@@ -67,7 +67,6 @@ function applyAppearance(settings: Settings) {
         : "light"
       : settings.theme;
   root.dataset.theme = resolved;
-  root.dataset.font = settings.fontSize;
   const osReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   root.classList.toggle("reduce-motion", settings.reduceMotion || osReduce);
   document.title = "日记簿";

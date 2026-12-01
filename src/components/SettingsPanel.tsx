@@ -30,7 +30,6 @@ import type {
   ConflictItem,
   BackupInterval,
   Entry,
-  FontSize,
   RuntimeInfo,
   SessionInfo,
   Settings,
@@ -362,27 +361,6 @@ export function SettingsPanel({ settings, dataDir, entries, runtime, onSettings,
                   type="button"
                   className={settings.theme === value ? "is-on" : ""}
                   onClick={() => void onSettings({ theme: value satisfies ThemeMode })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="row">
-            <span>字号</span>
-            <div className="choice-group" role="group" aria-label="字号">
-              {(
-                [
-                  ["small", "较小"],
-                  ["medium", "适中"],
-                  ["large", "较大"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={settings.fontSize === value ? "is-on" : ""}
-                  onClick={() => void onSettings({ fontSize: value satisfies FontSize })}
                 >
                   {label}
                 </button>
