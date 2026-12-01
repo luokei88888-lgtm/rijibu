@@ -1,0 +1,16 @@
+This folder contains only the 10 Fluent Emoji 3D weather icons used by 日记簿,
+copied from https://github.com/microsoft/fluentui-emoji (MIT).
+
+Icons:
+- sun_3d.png
+- sun_behind_small_cloud_3d.png
+- sun_behind_cloud_3d.png
+- cloud_3d.png
+- sun_behind_rain_cloud_3d.png
+- cloud_with_rain_3d.png
+- cloud_with_lightning_and_rain_3d.png
+- snowflake_3d.png
+- fog_3d.png
+- wind_face_3d.png
+
+The original copyright notice and MIT license text are in LICENSE.txt.

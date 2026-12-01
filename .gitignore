@@ -1,0 +1,39 @@
+# 依赖和编译结果
+node_modules/
+dist/
+build/
+out/
+coverage/
+.cache/
+src-tauri/target/
+src-tauri/gen/
+
+# 环境与密钥
+.env
+.env.*
+
+# 日记数据，包括测试目录里的
+*.vault
+*.vault.bak
+diary.vault
+diary.vault.bak
+appearance.txt
+location.json
+*.enc
+*.rijibu
+
+# 本机开发用的数据目录和产品窗口截图
+dev-*/
+product-shots/
+**/screenshots/
+
+# 安装包
+*.exe
+*.msi
+
+# 系统与编辑器
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
